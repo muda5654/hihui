@@ -23,7 +23,7 @@ jobs:
           set -e
           mkdir -p native/out
           TOOLCHAIN="${{ steps.ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/bin"
-          "$TOOLCHAIN/aarch64-linux-android24-clang" -O2 -Wall -o native/out/arp_tool_arm64-v8a native/arp_tool.c
+          "$TOOLCHAIN/aarch64-linux-android24-clang" -O2 -Wall -o native/out/arp_tool_arm64-v8a netguard/native/arp_tool.c
           "$TOOLCHAIN/armv7a-linux-androideabi24-clang" -O2 -Wall -o native/out/arp_tool_armeabi-v7a native/arp_tool.c
           chmod +x native/out/*
 
