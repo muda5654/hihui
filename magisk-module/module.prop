@@ -1,0 +1,6 @@
+id=netguard_core
+name=NetGuard Core
+version=v1.0
+versionCode=1
+author=you
+description=Нативные бинарники ARP-сканирования/блокировки для приложения NetGuard. Доступны системно в /system/bin (после перезагрузки) как arp_tool32 / arp_tool64.
