@@ -1,0 +1,98 @@
+name: Build NetGuard
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch: {}
+
+jobs:
+  native:
+    name: Compile arp_tool (NDK)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Android NDK
+        id: ndk
+        uses: nttld/setup-ndk@v1
+        with:
+          ndk-version: r26d
+
+      - name: Compile for arm64-v8a and armeabi-v7a
+        run: |
+          set -e
+          mkdir -p native/out
+          TOOLCHAIN="${{ steps.ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          "$TOOLCHAIN/aarch64-linux-android24-clang" -O2 -Wall -o native/out/arp_tool_arm64-v8a native/arp_tool.c
+          "$TOOLCHAIN/armv7a-linux-androideabi24-clang" -O2 -Wall -o native/out/arp_tool_armeabi-v7a native/arp_tool.c
+          chmod +x native/out/*
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-binaries
+          path: native/out/*
+
+  apk:
+    name: Build APK
+    needs: native
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-binaries
+          path: native/out
+
+      - name: Put binaries into app assets
+        run: |
+          mkdir -p app/src/main/assets/bin/arm64-v8a
+          mkdir -p app/src/main/assets/bin/armeabi-v7a
+          cp native/out/arp_tool_arm64-v8a app/src/main/assets/bin/arm64-v8a/arp_tool
+          cp native/out/arp_tool_armeabi-v7a app/src/main/assets/bin/armeabi-v7a/arp_tool
+          chmod +x app/src/main/assets/bin/*/arp_tool
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.7
+
+      - name: Build debug APK
+        run: gradle :app:assembleDebug --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: netguard-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+
+  magisk-module:
+    name: Package Magisk module
+    needs: native
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-binaries
+          path: native/out
+
+      - name: Assemble module zip
+        run: |
+          cp native/out/arp_tool_arm64-v8a magisk-module/system/bin/arp_tool64
+          cp native/out/arp_tool_armeabi-v7a magisk-module/system/bin/arp_tool32
+          chmod +x magisk-module/system/bin/*
+          cd magisk-module
+          zip -r ../NetGuardCore-module.zip .
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: netguard-magisk-module
+          path: NetGuardCore-module.zip
